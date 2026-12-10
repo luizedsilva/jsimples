@@ -6,8 +6,14 @@ export const MVS = (
   stepByStep = false
 ) => {
   const algorithm = code;
-  const MAX_ITERATION = 10000;
-  const INSTRUCTIONS_PER_FRAME = stepByStep ? 1 : 1;
+  // Limite de desvios (DSVS, DSVF tomado, RTSP) na execução contínua: protege contra laço infinito
+  const MAX_ITERATION = 100000;
+  // Na execução contínua, cada quadro de animação executa instruções em lote durante
+  // este tempo e depois devolve o controle ao navegador (a página continua respondendo
+  // e o botão "Parar" funciona). No passo a passo, cada chamada executa uma instrução.
+  const FRAME_BUDGET_MS = 12;
+  const now = () =>
+    typeof performance !== "undefined" ? performance.now() : Date.now();
 
   let iterationCounter = 0;
   let instructionPointer = 0;
@@ -197,11 +203,19 @@ export const MVS = (
     }
 
     let instructionsThisFrame = 0;
+    const frameStart = now();
+    // Passo a passo: uma instrução. Contínuo: lote até esgotar o tempo do quadro
+    // (o relógio só é consultado a cada 256 instruções).
+    const hasTimeLeft = () =>
+      stepByStep
+        ? instructionsThisFrame < 1
+        : instructionsThisFrame % 256 !== 0 || now() - frameStart < FRAME_BUDGET_MS;
+
     while (
       register &&
       register.instruction !== "FIMP" &&
       isRunning &&
-      instructionsThisFrame < INSTRUCTIONS_PER_FRAME
+      hasTimeLeft()
     ) {
       isIteration = false;
       switch (register.instruction) {
@@ -300,10 +314,20 @@ export const MVS = (
       if (!isIteration) instructionPointer++;
       if (isIteration) iterationCounter++;
 
-      if (iterationCounter === MAX_ITERATION) return;
-
       register = algorithm[instructionPointer];
       instructionsThisFrame++;
+
+      if (!stepByStep && iterationCounter >= MAX_ITERATION) {
+        isRunning = false;
+        output(
+          "error",
+          `Execução interrompida: o programa atingiu o limite de ${MAX_ITERATION.toLocaleString(
+            "pt-BR"
+          )} desvios (DSVS, DSVF, RTSP). Verifique se há um laço infinito.`
+        );
+        if (onComplete) onComplete();
+        return;
+      }
 
       
       if (stepByStep) {
