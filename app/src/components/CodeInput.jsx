@@ -92,7 +92,9 @@ export const CodeInput = ({ stepByStep = false }) => {
       <style>
         {`
           .custom-highlight {
-            background-color: yellow;
+            background-color: #bfdbfe;
+            border-radius: 2px;
+            box-shadow: 0 0 0 1px #93c5fd;
           }
         `}
       </style>

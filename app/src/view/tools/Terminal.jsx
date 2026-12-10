@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useAppData } from "@/contexts/AppContext";
-import styled, { css } from "styled-components";
+import styled from "styled-components";
 import { AiOutlineRight } from "react-icons/ai";
 import { PiBroomBold } from "react-icons/pi";
 import { MdContrast } from "react-icons/md"; // Ícone de contraste
-import { formatTime } from "@/utils/dateUtils";
 import { COLORS, SIZES } from "@/constants/theme";
 
 const TerminalWrapper = styled.div`
@@ -21,10 +20,8 @@ const TerminalCard = styled.div`
   background: ${({ highContrast }) =>
     highContrast ? "#fff" : COLORS.terminal.background};
   border: ${({ highContrast }) =>
-    highContrast ? "1px solid #11111136" : "1px solid rgba(255, 255, 255, 0.1)"};
-  box-shadow: 0 4px 12px
-    ${({ highContrast }) =>
-      highContrast ? "rgba(0, 0, 0, 0.2)" : "rgba(0, 0, 0, 0.1)"};
+    highContrast ? "1px solid #c7d4e5" : "1px solid rgba(255, 255, 255, 0.1)"};
+  box-shadow: ${({ highContrast }) => (highContrast ? "none" : "0 4px 12px rgba(0, 0, 0, 0.1)")};
   font-family: "Courier New", monospace;
   font-size: ${({ $compact }) => ($compact ? "13px" : "14px")};
   line-height: ${({ $compact }) => ($compact ? 1.45 : 1.6)};
@@ -59,18 +56,12 @@ const LogLine = styled.div`
   }
 `;
 
-const Timestamp = styled.span`
-  color: ${({ highContrast }) => (highContrast ? "#888" : COLORS.terminal.timestamp)};
-  margin-right: 12px;
-  min-width: 80px;
-`;
-
 const LogContent = styled.span`
   flex: 1;
 `;
 
 const WelcomeMessage = styled.div`
-  color: ${({ highContrast }) => (highContrast ? "#333" : COLORS.terminal.welcome)};
+  color: ${({ highContrast }) => (highContrast ? "#64748b" : COLORS.terminal.welcome)};
   margin-bottom: ${({ $compact }) => ($compact ? "4px" : "18px")};
   font-weight: 600;
 `;
@@ -108,19 +99,19 @@ const ClearButton = styled.div`
   display: flex;
   align-items: center;
   justify-content: center;
-  background: ${({ highContrast }) => (highContrast ? "#eee" : "transparent")};
-  border-color: ${({ highContrast }) => (highContrast ? "#111" : "white")};
+  background: ${({ highContrast }) => (highContrast ? "#fff" : "transparent")};
+  border-color: ${({ highContrast }) => (highContrast ? "#c7d4e5" : "white")};
 
   &:hover {
     background-color: ${({ highContrast }) =>
-      highContrast ? "#ddd" : "rgba(255, 255, 255, 0.1)"};
+      highContrast ? "#eef2f7" : "rgba(255, 255, 255, 0.1)"};
   }
 
   ${({ $compact }) => ($compact ? compactButton + "right: 8px;" : "")}
 `;
 
 const ContrastButton = styled.div`
-  border: 2px solid ${({ highContrast }) => (highContrast ? "#111" : "white")};
+  border: 2px solid ${({ highContrast }) => (highContrast ? "#c7d4e5" : "white")};
   border-radius: 7px;
   width: fit-content;
   padding: 10px;
@@ -132,11 +123,11 @@ const ContrastButton = styled.div`
   display: flex;
   align-items: center;
   justify-content: center;
-  background: ${({ highContrast }) => (highContrast ? "#eee" : "transparent")};
+  background: ${({ highContrast }) => (highContrast ? "#fff" : "transparent")};
 
   &:hover {
     background-color: ${({ highContrast }) =>
-      highContrast ? "#ddd" : "rgba(255, 255, 255, 0.1)"};
+      highContrast ? "#eef2f7" : "rgba(255, 255, 255, 0.1)"};
   }
 
   ${({ $compact }) => ($compact ? compactButton + "right: 42px;" : "")}
@@ -197,15 +188,16 @@ export const Terminal = ({ compact = false }) => {
   return (
     <TerminalWrapper highContrast={highContrast} $compact={compact}>
       <TerminalCard ref={terminalRef} highContrast={highContrast} $compact={compact}>
-        <WelcomeMessage highContrast={highContrast} $compact={compact}>
-          [JSimples@UNIFAL-MG terminal]$ Terminal JSimples
-        </WelcomeMessage>
+        {!compact && (
+          <WelcomeMessage highContrast={highContrast} $compact={compact}>
+            Terminal JSimples
+          </WelcomeMessage>
+        )}
 
         {logs &&
           logs.length > 0 &&
           logs.map((log, index) => (
             <LogLine key={index} className={getLogClass(log.type)} highContrast={highContrast} $compact={compact}>
-              <Timestamp highContrast={highContrast}>{formatTime(log.timestamp)}</Timestamp>
               <LogContent>{log.message}</LogContent>
             </LogLine>
           ))}

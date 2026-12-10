@@ -41,7 +41,7 @@ export const AppContextProvider = ({ children }) => {
   const [simplifiedSyntaxTree, setSimplifiedSyntaxTree] = useState({});
   const [terminalNotification, setTerminalNotification] = useState(false);
   const [parserResponse, setParserResponse] = useState(DEFAULT_PARSER_RESPONSE);
-  const [highContrast, setHighContrast] = useState(false);
+  const [highContrast, setHighContrast] = useState(true); // terminal começa com fundo branco
   const [editorFontSize, setEditorFontSize] = useState(14);
 
   /**

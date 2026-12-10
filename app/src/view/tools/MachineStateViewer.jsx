@@ -5,26 +5,31 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { IoWarning } from "react-icons/io5";
 import { AiFillCaretRight } from "react-icons/ai";
 import { VscDebugRestart } from "react-icons/vsc";
-import { MdContentCopy } from "react-icons/md";
+import { MdContentCopy, MdOutlineLabel, MdOutlineLabelOff } from "react-icons/md";
 import { Terminal } from "./Terminal";
 import { MVS_INSTRUCTIONS } from "@/constants/mvsInstructions";
+import { describeStack } from "@/utils/activationRecords";
 
 /**
  * Paleta do painel da MVS (destaques da próxima instrução, valores alterados etc.)
  */
 const MVS_COLORS = {
-  primary: "#b03a0e",
-  execLine: "#fde9c2",
-  highlight: "#fbe7a8",
-  lastLine: "rgba(236, 230, 217, 0.85)",
-  paper: "#fffdf8",
-  border: "#d5ccba",
-  rule: "#e3dccd",
-  muted: "#574f41",
-  keyword: "#a6330a",
-  label: "#6b2f86",
-  info: "#1d4f91",
-  global: "#1f6f78",
+  primary: "#1d4ed8",
+  execLine: "#dbeafe",
+  highlight: "#bfdbfe",
+  lastLine: "#eef2f7",
+  paper: "#f8fbff",
+  border: "#c7d4e5",
+  rule: "#e3e9f2",
+  muted: "#475569",
+  text: "#0f172a",
+  keyword: "#1e40af",
+  label: "#0e7490",
+  info: "#0369a1",
+  global: "#0f766e",
+  frame: "#4338ca",
+  frameTint: "#f1f5fd",
+  chip: "#e8eef8",
   success: "#16653f",
 };
 
@@ -79,7 +84,7 @@ const Panel = styled.div`
 
 const PanelHeader = styled.div`
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 8px;
   margin-bottom: 6px;
@@ -131,7 +136,7 @@ const NextOpcode = styled.span`
 
   .param {
     margin-left: 8px;
-    color: #17150f;
+    color: ${MVS_COLORS.text};
   }
 `;
 
@@ -144,7 +149,7 @@ const NextDescription = styled.p`
   margin: 2px 0 0;
   font-size: 0.8rem;
   line-height: 1.35;
-  color: #3d372c;
+  color: #334155;
 `;
 
 const EffectChip = styled.code`
@@ -152,7 +157,8 @@ const EffectChip = styled.code`
   margin-top: 4px;
   padding: 1px 8px;
   border-radius: 4px;
-  background: #ece6d9;
+  background: ${MVS_COLORS.chip};
+  color: ${MVS_COLORS.text};
   font-family: ${MONO};
   font-size: 0.78rem;
 `;
@@ -167,8 +173,8 @@ const RegisterGrid = styled.dl`
 `;
 
 const RegisterCard = styled.div`
-  border: 1px solid ${({ $changed }) => ($changed ? "rgba(176, 58, 14, 0.6)" : MVS_COLORS.border)};
-  background: ${({ $changed }) => ($changed ? "rgba(251, 231, 168, 0.5)" : MVS_COLORS.paper)};
+  border: 1px solid ${({ $changed }) => ($changed ? "rgba(29, 78, 216, 0.55)" : MVS_COLORS.border)};
+  background: ${({ $changed }) => ($changed ? MVS_COLORS.execLine : MVS_COLORS.paper)};
   border-radius: 8px;
   padding: 4px 10px 6px;
   transition: background-color 0.2s, border-color 0.2s;
@@ -205,7 +211,7 @@ const MainArea = styled.div`
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(170px, 0.75fr);
+  grid-template-columns: minmax(0, 1fr) minmax(230px, 1fr);
   gap: 10px;
 
   @media (max-width: 768px) {
@@ -327,13 +333,63 @@ const StackValue = styled.span`
   animation: ${({ $changed }) => ($changed ? css`${cellFlash} 1.2s ease-out` : "none")};
 `;
 
+const ROLE_LABELS = {
+  global: "global",
+  local: "local",
+  param: "parâmetro",
+  "ref-param": "parâmetro ref",
+  "return-value": "retorno da função",
+  "saved-d": "",
+  "return-address": "",
+  temp: "temporário",
+};
+
+const ROLE_COLORS = {
+  global: MVS_COLORS.global,
+  local: MVS_COLORS.keyword,
+  param: MVS_COLORS.frame,
+  "ref-param": MVS_COLORS.frame,
+  "return-value": MVS_COLORS.primary,
+  "saved-d": MVS_COLORS.muted,
+  "return-address": MVS_COLORS.muted,
+  temp: MVS_COLORS.muted,
+};
+
+const StackRow = styled.tr`
+  background: ${({ $tinted }) => ($tinted ? MVS_COLORS.frameTint : "transparent")};
+`;
+
 const StackNote = styled.td`
   font-family: system-ui, sans-serif;
   font-size: 0.72rem;
-  color: ${MVS_COLORS.global};
-  max-width: 6rem;
+  color: ${({ $role }) => ROLE_COLORS[$role] ?? MVS_COLORS.muted};
+  max-width: 9rem;
   overflow: hidden;
   text-overflow: ellipsis;
+
+  strong {
+    font-weight: 600;
+  }
+
+  .role {
+    color: ${MVS_COLORS.muted};
+  }
+`;
+
+const FrameHeader = styled.td`
+  padding: 3px 6px !important;
+  background: ${MVS_COLORS.execLine};
+  border-bottom: 1px solid ${MVS_COLORS.border} !important;
+  font-family: system-ui, sans-serif;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: ${MVS_COLORS.frame};
+  white-space: normal !important;
+
+  .hint {
+    font-weight: 400;
+    color: ${MVS_COLORS.muted};
+  }
 `;
 
 const StackPointerCell = styled.td`
@@ -387,10 +443,10 @@ const WarningWrapper = styled.div`
   gap: 10px;
   align-items: center;
   padding: 15px;
-  background-color: oklch(95.4% 0.038 75.164);
-  color: oklch(55.3% 0.195 38.402);
+  background-color: ${MVS_COLORS.execLine};
+  color: ${MVS_COLORS.keyword};
   border-radius: 10px;
-  border: 1px solid oklch(55.3% 0.195 38.402);
+  border: 1px solid ${MVS_COLORS.border};
 `;
 
 const REGISTERS = [
@@ -476,9 +532,34 @@ const Registers = ({ state, previous }) => (
 );
 
 /**
- * Pilha M com o topo em cima; marca S e D e pisca as posições alteradas
+ * Texto que descreve uma posição da Pilha M (nome e papel)
  */
-const MemoryStack = ({ state, previous, names }) => {
+const describeCell = (cell, value) => {
+  if (!cell) return null;
+  if (cell.role === "saved-d") return <span>D salvo do chamador</span>;
+  if (cell.role === "return-address") return <span>end. de retorno (I = {value})</span>;
+  if (!cell.name) return <span className="role">{ROLE_LABELS.temp}</span>;
+  return (
+    <>
+      <strong>{cell.name}</strong>
+      <span className="role">
+        {" · "}
+        {ROLE_LABELS[cell.role]}
+        {cell.role === "ref-param" && typeof value === "number" ? ` → M[${value}]` : ""}
+      </span>
+    </>
+  );
+};
+
+/**
+ * Pilha M com o topo em cima; marca S e D, pisca as posições alteradas e nomeia
+ * as variáveis globais e os registros de ativação dos subprogramas
+ */
+const MemoryStack = ({ state, previous, program, symbolTable, showInfo = true }) => {
+  const { cells, frames } = useMemo(
+    () => describeStack(state, program, symbolTable),
+    [state, program, symbolTable]
+  );
   const stack = state?.stack ?? [];
   if (stack.length === 0) {
     return (
@@ -491,33 +572,60 @@ const MemoryStack = ({ state, previous, names }) => {
 
   const top = stack.length - 1;
   const d = state.dPointer ?? -1;
-  const rows = stack.map((value, address) => ({ value, address })).reverse();
+  const rows = stack.map((value, address) => ({ value, address, cell: cells[address] })).reverse();
+
+  // Cabeçalho acima do bloco de cada registro de ativação (o topo do bloco vem primeiro)
+  const frameHeader = (number) => {
+    const frame = frames[number - 1];
+    if (!frame) return null;
+    const name = frame.routine?.name ?? "subprograma";
+    const kind = frame.routine?.category === "FUNCTION" ? "função" : "procedimento";
+    return (
+      <tr key={`frame-${number}`}>
+        <FrameHeader colSpan={4}>
+          Registro de ativação · {kind} {name}{" "}
+          <span className="hint">
+            {frame.pending ? "(sendo criado: o ENSP guardará D e fará D = " + frame.d + ")" : `(D = ${frame.d})`}
+          </span>
+        </FrameHeader>
+      </tr>
+    );
+  };
+
+  const body = [];
+  rows.forEach(({ value, address, cell }, index) => {
+    const frame = cell?.frame ?? 0;
+    const above = index > 0 ? rows[index - 1].cell?.frame ?? 0 : null;
+    if (showInfo && frame > 0 && frame !== above) body.push(frameHeader(frame));
+
+    const changed =
+      previous != null &&
+      (address >= (previous.stack?.length ?? 0) || previous.stack[address] !== value);
+    body.push(
+      <StackRow key={address} $tinted={showInfo && frame > 0 && frame % 2 === 1}>
+        <AddressCell style={{ width: "3rem" }}>M[{address}]</AddressCell>
+        <NumberCell>
+          <StackValue key={`${address}:${value}`} $changed={changed}>
+            {formatStackValue(value)}
+          </StackValue>
+        </NumberCell>
+        {showInfo && (
+          <StackNote $role={cell?.role} title={cell?.name}>
+            {describeCell(cell, value)}
+          </StackNote>
+        )}
+        <StackPointerCell>
+          {address === top && <span className="s">← S</span>}
+          {address === d && <span className="d">← D</span>}
+        </StackPointerCell>
+      </StackRow>
+    );
+  });
 
   return (
     <ScrollBox>
       <MonoTable aria-label="Pilha M">
-        <tbody>
-          {rows.map(({ value, address }) => {
-            const changed =
-              previous != null &&
-              (address >= (previous.stack?.length ?? 0) || previous.stack[address] !== value);
-            return (
-              <tr key={address}>
-                <AddressCell style={{ width: "3rem" }}>M[{address}]</AddressCell>
-                <NumberCell>
-                  <StackValue key={`${address}:${value}`} $changed={changed}>
-                    {formatStackValue(value)}
-                  </StackValue>
-                </NumberCell>
-                <StackNote title={names[address]}>{names[address] ?? ""}</StackNote>
-                <StackPointerCell>
-                  {address === top && <span className="s">← S</span>}
-                  {address === d && <span className="d">← D</span>}
-                </StackPointerCell>
-              </tr>
-            );
-          })}
-        </tbody>
+        <tbody>{body}</tbody>
       </MonoTable>
     </ScrollBox>
   );
@@ -575,6 +683,15 @@ export const MachineStateViewer = () => {
   const programBoxRef = useRef(null);
   const nextRowRef = useRef(null);
   const [previous, setPrevious] = useState(null);
+  // Liga/desliga a descrição dos valores da Pilha M (lembrada entre visitas)
+  const [showStackInfo, setShowStackInfo] = useState(
+    () => localStorage.getItem("jsimples.mvs.stackInfo") !== "off"
+  );
+  const toggleStackInfo = () =>
+    setShowStackInfo((on) => {
+      localStorage.setItem("jsimples.mvs.stackInfo", on ? "off" : "on");
+      return !on;
+    });
   const { mvsState, parserResponse, vmRef, resetVm, setMvsState, waitingInput } = useAppData();
 
   const program = useMemo(() => parserResponse?.mvs ?? [], [parserResponse?.mvs]);
@@ -583,17 +700,6 @@ export const MachineStateViewer = () => {
   const nextInstruction = program[current];
   const finished = nextInstruction?.instruction === "FIMP" || (hasMvsCode && !nextInstruction);
   const waiting = waitingInput || mvsState?.waitingInput;
-
-  // Nomes das variáveis globais, por endereço na Pilha M
-  const names = useMemo(() => {
-    const map = {};
-    for (const symbol of parserResponse?.symbolTable ?? []) {
-      if (symbol?.scope === "GLOBAL" && symbol.category === "VARIABLE" && typeof symbol.address === "number") {
-        map[symbol.address] = symbol.name;
-      }
-    }
-    return map;
-  }, [parserResponse?.symbolTable]);
 
   // Nova compilação: não há passo anterior para comparar
   useEffect(() => {
@@ -767,10 +873,36 @@ export const MachineStateViewer = () => {
 
             <Panel>
               <PanelHeader>
-                <Eyebrow>Pilha M</Eyebrow>
-                <Eyebrow style={{ letterSpacing: 0, textTransform: "none" }}>topo em cima</Eyebrow>
+                <Eyebrow>
+                  Pilha M{" "}
+                  <span style={{ letterSpacing: 0, textTransform: "none" }}>· topo em cima</span>
+                </Eyebrow>
+                <Tooltip
+                  title={
+                    showStackInfo
+                      ? "Ocultar a descrição dos valores (variáveis e registros de ativação)"
+                      : "Mostrar a descrição dos valores (variáveis e registros de ativação)"
+                  }
+                >
+                  <Button
+                    size="small"
+                    type={showStackInfo ? "primary" : "default"}
+                    ghost={showStackInfo}
+                    aria-pressed={showStackInfo}
+                    onClick={toggleStackInfo}
+                    icon={showStackInfo ? <MdOutlineLabel /> : <MdOutlineLabelOff />}
+                  >
+                    Descrição
+                  </Button>
+                </Tooltip>
               </PanelHeader>
-              <MemoryStack state={mvsState} previous={previous} names={names} />
+              <MemoryStack
+                state={mvsState}
+                previous={previous}
+                program={program}
+                symbolTable={parserResponse?.symbolTable ?? []}
+                showInfo={showStackInfo}
+              />
             </Panel>
           </MainArea>
 
