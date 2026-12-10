@@ -70,20 +70,21 @@ export const CodeInput = ({ stepByStep = false }) => {
   const { setCode, code, mvsState, parserResponse, editorFontSize } = useAppData();
 
   // Cria extensão de highlight para modo passo a passo
-  const highlightExtension = stepByStep
-    ? useMemo(() => {
-        const doc = EditorState.create({ doc: code || "" }).doc;
-        const currentInstruction = parserResponse.mvs[mvsState.instructionPointer];
+  // (o hook é chamado sempre, na mesma ordem; a condição fica dentro dele)
+  const highlightExtension = useMemo(() => {
+    if (!stepByStep) return null;
 
-        return createHighlightExtension(
-          currentInstruction?.first_line,
-          currentInstruction?.first_column,
-          currentInstruction?.last_line,
-          currentInstruction?.last_column,
-          doc
-        );
-      }, [code, mvsState, parserResponse])
-    : null;
+    const doc = EditorState.create({ doc: code || "" }).doc;
+    const currentInstruction = parserResponse?.mvs?.[mvsState?.instructionPointer];
+
+    return createHighlightExtension(
+      currentInstruction?.first_line,
+      currentInstruction?.first_column,
+      currentInstruction?.last_line,
+      currentInstruction?.last_column,
+      doc
+    );
+  }, [stepByStep, code, mvsState, parserResponse]);
 
   const extensions = getCodeMirrorExtensions(stepByStep, highlightExtension);
 
