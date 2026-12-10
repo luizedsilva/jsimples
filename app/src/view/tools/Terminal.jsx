@@ -4,13 +4,18 @@ import styled from "styled-components";
 import { AiOutlineRight } from "react-icons/ai";
 import { PiBroomBold } from "react-icons/pi";
 import { MdContrast } from "react-icons/md"; // Ícone de contraste
-import { COLORS, SIZES } from "@/constants/theme";
+import { COLORS } from "@/constants/theme";
 
 const TerminalWrapper = styled.div`
   position: relative;
   color: ${({ highContrast }) =>
     highContrast ? "#111" : COLORS.terminal.text};
-  height: ${({ $compact }) => ($compact ? "100%" : SIZES.terminal.height)};
+  /* Ocupa o espaço disponível no card (a rolagem fica dentro do terminal) */
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
 `;
 
 const TerminalCard = styled.div`
@@ -30,9 +35,7 @@ const TerminalCard = styled.div`
   overflow-y: auto;
   border-radius: ${({ $compact }) => ($compact ? "10px" : "16px")};
 
-  @media (max-width: 768px) {
-    min-height: ${({ $compact }) => ($compact ? "0" : "700px")};
-  }
+  min-height: 0;
 `;
 
 const LogLine = styled.div`
