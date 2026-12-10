@@ -429,13 +429,17 @@ const EmptyStack = styled.div`
 
 /* ---------- Terminal embutido ---------- */
 
-const TerminalArea = styled.div`
-  flex: 0 0 150px;
-  min-height: 0;
+const TerminalArea = styled(Panel)`
+  flex: 0 0 185px;
 
   @media (max-width: 768px) {
-    flex-basis: 200px;
+    flex-basis: 235px;
   }
+`;
+
+const TerminalBody = styled.div`
+  flex: 1;
+  min-height: 0;
 `;
 
 const WarningWrapper = styled.div`
@@ -907,7 +911,12 @@ export const MachineStateViewer = () => {
           </MainArea>
 
           <TerminalArea>
-            <Terminal compact />
+            <PanelHeader>
+              <Eyebrow>Terminal</Eyebrow>
+            </PanelHeader>
+            <TerminalBody>
+              <Terminal compact />
+            </TerminalBody>
           </TerminalArea>
         </>
       )}
