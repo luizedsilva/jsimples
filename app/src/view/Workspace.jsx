@@ -32,9 +32,11 @@ const SplitLayout = styled.div`
 
   @media (max-width: 768px) {
     flex: none;
-    height: 1120px;
+    /* No celular a MVS passo a passo cresce com o conteúdo, para os blocos não se sobreporem */
+    height: ${({ $autoHeight }) => ($autoHeight ? "auto" : "1120px")};
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr) 12px minmax(0, 1fr);
+    grid-template-rows: ${({ $autoHeight }) =>
+      $autoHeight ? "554px 12px auto" : "minmax(0, 1fr) 12px minmax(0, 1fr)"};
   }
 `;
 
@@ -151,7 +153,7 @@ export const Workspace = () => {
   return (
     <WorkspaceRoot>
       {/* A MVS passo a passo mostra mais painéis (registradores, instrução, pilha e terminal) */}
-      <SplitLayout ref={layoutRef} $split={split} $height={tab === "mvs" ? 800 : 680}>
+      <SplitLayout ref={layoutRef} $split={split} $height={tab === "mvs" ? 800 : 680} $autoHeight={tab === "mvs"}>
         <StyledCard>
           {(tab === "terminal" || tab === "lexicalSymbols" || tab === "syntaxTree" || tab === "derivationTree" || tab === "symbols") && <CodeEditor />}
           {tab === "mvs" && <MVSViewer />}

@@ -46,6 +46,12 @@ const Container = styled.div`
   gap: 10px;
   flex: 1;
   min-height: 0;
+
+  @media (max-width: 768px) {
+    & > * {
+      flex-shrink: 0;
+    }
+  }
 `;
 
 const Toolbar = styled.div`
@@ -215,6 +221,7 @@ const MainArea = styled.div`
   gap: 10px;
 
   @media (max-width: 768px) {
+    flex: none;
     grid-template-columns: minmax(0, 1fr);
     grid-auto-rows: 320px;
   }
