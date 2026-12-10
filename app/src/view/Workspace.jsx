@@ -25,8 +25,8 @@ const WorkspaceRoot = styled.div`
 
 const SplitLayout = styled.div`
   display: grid;
-  flex: 0 0 680px;
-  height: 680px;
+  flex: 0 0 ${({ $height }) => $height}px;
+  height: ${({ $height }) => $height}px;
   min-height: 0;
   grid-template-columns: minmax(0, ${({ $split }) => $split}fr) 12px minmax(0, ${({ $split }) => 100 - $split}fr);
 
@@ -150,7 +150,8 @@ export const Workspace = () => {
 
   return (
     <WorkspaceRoot>
-      <SplitLayout ref={layoutRef} $split={split}>
+      {/* A MVS passo a passo mostra mais painéis (registradores, instrução, pilha e terminal) */}
+      <SplitLayout ref={layoutRef} $split={split} $height={tab === "mvs" ? 800 : 680}>
         <StyledCard>
           {(tab === "terminal" || tab === "lexicalSymbols" || tab === "syntaxTree" || tab === "derivationTree" || tab === "symbols") && <CodeEditor />}
           {tab === "mvs" && <MVSViewer />}

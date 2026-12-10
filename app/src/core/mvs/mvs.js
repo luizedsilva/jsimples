@@ -331,20 +331,29 @@ export const MVS = (
     }
   };
 
+  // Fotografia do estado da máquina (cópia da pilha, para a interface comparar passos)
+  const getState = () => ({
+    instructionPointer,
+    sPointer: stack.length - 1,
+    dPointer,
+    stack: [...stack],
+    waitingInput: isWaitingInput,
+  });
+
   const next = () => {
     if (stepByStep && waitingNextStep && !isWaitingInput) {
       executeFrame();
     }
-    return {instructionPointer: instructionPointer, sPointer: stack.length, dPointer: dPointer, stack: stack};
+    return getState();
   };
 
   const start = () => {
     if (stepByStep) {
-      return {instructionPointer: instructionPointer, stack: stack};
+      return getState();
     } 
 
     animationFrameId = requestAnimationFrame(executeFrame);
-    return {instructionPointer: instructionPointer, stack: stack};
+    return getState();
   };
 
   if (!stepByStep) {
@@ -354,6 +363,7 @@ export const MVS = (
   return {
     stop,
     next,
-    start
+    start,
+    getState
   };
 };

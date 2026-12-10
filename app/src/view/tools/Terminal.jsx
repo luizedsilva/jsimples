@@ -11,7 +11,7 @@ const TerminalWrapper = styled.div`
   position: relative;
   color: ${({ highContrast }) =>
     highContrast ? "#111" : COLORS.terminal.text};
-  height: ${SIZES.terminal.height};
+  height: ${({ $compact }) => ($compact ? "100%" : SIZES.terminal.height)};
 `;
 
 const TerminalCard = styled.div`
@@ -26,19 +26,20 @@ const TerminalCard = styled.div`
     ${({ highContrast }) =>
       highContrast ? "rgba(0, 0, 0, 0.2)" : "rgba(0, 0, 0, 0.1)"};
   font-family: "Courier New", monospace;
-  font-size: 14px;
-  line-height: 1.6;
-  padding: 20px;
+  font-size: ${({ $compact }) => ($compact ? "13px" : "14px")};
+  line-height: ${({ $compact }) => ($compact ? 1.45 : 1.6)};
+  padding: ${({ $compact }) => ($compact ? "8px 12px" : "20px")};
+  padding-right: ${({ $compact }) => ($compact ? "96px" : "20px")};
   overflow-y: auto;
-  border-radius: 16px;
+  border-radius: ${({ $compact }) => ($compact ? "10px" : "16px")};
 
   @media (max-width: 768px) {
-    min-height: 700px;
+    min-height: ${({ $compact }) => ($compact ? "0" : "700px")};
   }
 `;
 
 const LogLine = styled.div`
-  margin-bottom: 8px;
+  margin-bottom: ${({ $compact }) => ($compact ? "2px" : "8px")};
   display: flex;
 
   &.error {
@@ -70,7 +71,7 @@ const LogContent = styled.span`
 
 const WelcomeMessage = styled.div`
   color: ${({ highContrast }) => (highContrast ? "#333" : COLORS.terminal.welcome)};
-  margin-bottom: 18px;
+  margin-bottom: ${({ $compact }) => ($compact ? "4px" : "18px")};
   font-weight: 600;
 `;
 
@@ -84,6 +85,14 @@ const StyledInput = styled.input`
     outline: none;
     border: none;
   }
+`;
+
+// Botões menores e no canto superior quando o terminal está embutido (MVS passo a passo)
+const compactButton = `
+  padding: 4px;
+  top: 6px;
+  bottom: auto;
+  border-width: 1px;
 `;
 
 const ClearButton = styled.div`
@@ -106,6 +115,8 @@ const ClearButton = styled.div`
     background-color: ${({ highContrast }) =>
       highContrast ? "#ddd" : "rgba(255, 255, 255, 0.1)"};
   }
+
+  ${({ $compact }) => ($compact ? compactButton + "right: 8px;" : "")}
 `;
 
 const ContrastButton = styled.div`
@@ -127,13 +138,16 @@ const ContrastButton = styled.div`
     background-color: ${({ highContrast }) =>
       highContrast ? "#ddd" : "rgba(255, 255, 255, 0.1)"};
   }
+
+  ${({ $compact }) => ($compact ? compactButton + "right: 42px;" : "")}
 `;
 
 const InputContainer = styled.div`
   display: flex;
   gap: 8px;
-  margin-top: 10px;
+  margin-top: ${({ $compact }) => ($compact ? "4px" : "10px")};
 `;
+
 
 const getLogClass = (type) => {
   const LOG_TYPE_CLASSES = {
@@ -146,7 +160,7 @@ const getLogClass = (type) => {
   return LOG_TYPE_CLASSES[type] || "";
 };
 
-export const Terminal = () => {
+export const Terminal = ({ compact = false }) => {
   const { highContrast, setHighContrast, logs, setLogs, waitingInput, inputCallbackRef, setWaitingInput } = useAppData();
   const terminalRef = useRef(null);
   const [inputValue, setInputValue] = useState("");
@@ -181,23 +195,23 @@ export const Terminal = () => {
   };
 
   return (
-    <TerminalWrapper highContrast={highContrast}>
-      <TerminalCard ref={terminalRef} highContrast={highContrast}>
-        <WelcomeMessage highContrast={highContrast}>
+    <TerminalWrapper highContrast={highContrast} $compact={compact}>
+      <TerminalCard ref={terminalRef} highContrast={highContrast} $compact={compact}>
+        <WelcomeMessage highContrast={highContrast} $compact={compact}>
           [JSimples@UNIFAL-MG terminal]$ Terminal JSimples
         </WelcomeMessage>
 
         {logs &&
           logs.length > 0 &&
           logs.map((log, index) => (
-            <LogLine key={index} className={getLogClass(log.type)} highContrast={highContrast}>
+            <LogLine key={index} className={getLogClass(log.type)} highContrast={highContrast} $compact={compact}>
               <Timestamp highContrast={highContrast}>{formatTime(log.timestamp)}</Timestamp>
               <LogContent>{log.message}</LogContent>
             </LogLine>
           ))}
 
         {waitingInput && (
-          <InputContainer>
+          <InputContainer $compact={compact}>
             <AiOutlineRight />
             <StyledInput
               type="text"
@@ -210,11 +224,16 @@ export const Terminal = () => {
           </InputContainer>
         )}
       </TerminalCard>
-      <ContrastButton onClick={handleToggleContrast} highContrast={highContrast} title="Alternar alto contraste">
-        <MdContrast size={20} />
+      <ContrastButton
+        onClick={handleToggleContrast}
+        highContrast={highContrast}
+        $compact={compact}
+        title="Alternar alto contraste"
+      >
+        <MdContrast size={compact ? 16 : 20} />
       </ContrastButton>
-      <ClearButton onClick={handleClearLogs} highContrast={highContrast}>
-        <PiBroomBold size={20} />
+      <ClearButton onClick={handleClearLogs} highContrast={highContrast} $compact={compact} title="Limpar terminal">
+        <PiBroomBold size={compact ? 16 : 20} />
       </ClearButton>
     </TerminalWrapper>
   );

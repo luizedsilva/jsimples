@@ -34,6 +34,8 @@ export const AppContextProvider = ({ children }) => {
   const [mvsState, setMvsState] = useState(DEFAULT_MVS_STATE);
   const [waitingInput, setWaitingInput] = useState(false);
   const [tab, setTab] = useState("terminal");
+  const tabRef = useRef(tab);
+  tabRef.current = tab;
   const [isRunning, setIsRunning] = useState(false);
   const [completeSyntaxTree, setCompleteSyntaxTree] = useState({});
   const [simplifiedSyntaxTree, setSimplifiedSyntaxTree] = useState({});
@@ -114,7 +116,8 @@ export const AppContextProvider = ({ children }) => {
    * Solicita input do usuário no terminal
    */
   const requestInput = () => {
-    api.warning({
+    // Na aba da MVS o terminal já aparece embutido; não é preciso avisar.
+    if (tabRef.current !== "mvs") api.warning({
       message: "Preencha o input necessário no seu terminal",
       description: (
         <>
@@ -157,7 +160,7 @@ export const AppContextProvider = ({ children }) => {
 
   // Notifica quando há nova saída no terminal
   useEffect(() => {
-    if (tab !== "terminal") {
+    if (tab !== "terminal" && tab !== "mvs") {
       setTerminalNotification(true);
       api.info({
         message: "Existe uma nova saída no terminal!",
