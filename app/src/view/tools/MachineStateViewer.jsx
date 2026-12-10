@@ -1,4 +1,4 @@
-import { Button, Tooltip, message } from "antd";
+import { Button, message } from "antd";
 import { useAppData } from "@/contexts/AppContext";
 import styled, { css, keyframes } from "styled-components";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -311,6 +311,37 @@ const OpcodeCell = styled.td`
   }
 `;
 
+/*
+ * Tooltip único das instruções do Vetor P. Não usamos um Tooltip do antd por linha:
+ * cada um observa o tamanho do elemento e, ao redimensionar os painéis, dezenas deles
+ * atualizando juntos estouravam o limite de atualizações do React (tela em branco).
+ */
+const FloatingTip = styled.div`
+  position: fixed;
+  z-index: 1000;
+  max-width: 18rem;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.85);
+  color: #fff;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.2);
+  pointer-events: none;
+`;
+
+const TIP_WIDTH = 288;
+
+/** Posição do tooltip à direita do elemento (ou à esquerda, se não couber) */
+const tipPosition = (element) => {
+  const r = element.getBoundingClientRect();
+  const fitsRight = r.right + 8 + TIP_WIDTH <= window.innerWidth;
+  return {
+    left: fitsRight ? r.right + 8 : Math.max(8, r.left - 8 - TIP_WIDTH),
+    top: Math.max(8, Math.min(r.top - 4, window.innerHeight - 150)),
+  };
+};
+
 /**
  * Conteúdo do tooltip de uma instrução na tabela
  */
@@ -528,15 +559,13 @@ const Registers = ({ state, previous }) => (
       const value = registerValue(state, key);
       const changed = previous != null && value !== registerValue(previous, key);
       return (
-        <Tooltip key={key} title={help} placement="bottom">
-          <RegisterCard $changed={changed} tabIndex={0}>
-            <dt>
-              <RegisterKey>{key}</RegisterKey>
-              <Eyebrow style={{ fontSize: "0.6rem" }}>{title}</Eyebrow>
-            </dt>
-            <dd aria-live="polite">{value ?? "—"}</dd>
-          </RegisterCard>
-        </Tooltip>
+        <RegisterCard key={key} $changed={changed} tabIndex={0} title={help}>
+          <dt>
+            <RegisterKey>{key}</RegisterKey>
+            <Eyebrow style={{ fontSize: "0.6rem" }}>{title}</Eyebrow>
+          </dt>
+          <dd aria-live="polite">{value ?? "—"}</dd>
+        </RegisterCard>
       );
     })}
   </RegisterGrid>
@@ -694,6 +723,10 @@ export const MachineStateViewer = () => {
   const programBoxRef = useRef(null);
   const nextRowRef = useRef(null);
   const [previous, setPrevious] = useState(null);
+  // Tooltip único das instruções do Vetor P: { opcode, left, top } ou null
+  const [tip, setTip] = useState(null);
+  const showTip = (event, opcode) => setTip({ opcode, ...tipPosition(event.currentTarget) });
+  const hideTip = () => setTip(null);
   // Liga/desliga a descrição dos valores da Pilha M (lembrada entre visitas)
   const [showStackInfo, setShowStackInfo] = useState(
     () => localStorage.getItem("jsimples.mvs.stackInfo") !== "off"
@@ -836,7 +869,7 @@ export const MachineStateViewer = () => {
                 <Eyebrow>Vetor P · código MVS</Eyebrow>
                 <Status>{program.length} instruções</Status>
               </PanelHeader>
-              <ScrollBox ref={programBoxRef}>
+              <ScrollBox ref={programBoxRef} onScroll={hideTip}>
                 <MonoTable aria-label="Vetor P: código MVS">
                   <thead>
                     <tr>
@@ -863,12 +896,16 @@ export const MachineStateViewer = () => {
                           <LabelCell>{row.label ?? ""}</LabelCell>
                           <OpcodeCell>
                             {MVS_INSTRUCTIONS[row.instruction] ? (
-                              <Tooltip
-                                placement="right"
-                                title={<InstructionHelp info={MVS_INSTRUCTIONS[row.instruction]} />}
+                              <span
+                                tabIndex={0}
+                                aria-label={`${row.instruction}: ${MVS_INSTRUCTIONS[row.instruction].name}`}
+                                onMouseEnter={(e) => showTip(e, row.instruction)}
+                                onFocus={(e) => showTip(e, row.instruction)}
+                                onMouseLeave={hideTip}
+                                onBlur={hideTip}
                               >
-                                <span>{row.instruction}</span>
-                              </Tooltip>
+                                {row.instruction}
+                              </span>
                             ) : (
                               row.instruction
                             )}
@@ -888,24 +925,21 @@ export const MachineStateViewer = () => {
                   Pilha M{" "}
                   <span style={{ letterSpacing: 0, textTransform: "none" }}>· topo em cima</span>
                 </Eyebrow>
-                <Tooltip
+                <Button
+                  size="small"
+                  type={showStackInfo ? "primary" : "default"}
+                  ghost={showStackInfo}
+                  aria-pressed={showStackInfo}
+                  onClick={toggleStackInfo}
+                  icon={showStackInfo ? <MdOutlineLabel /> : <MdOutlineLabelOff />}
                   title={
                     showStackInfo
                       ? "Ocultar a descrição dos valores (variáveis e registros de ativação)"
                       : "Mostrar a descrição dos valores (variáveis e registros de ativação)"
                   }
                 >
-                  <Button
-                    size="small"
-                    type={showStackInfo ? "primary" : "default"}
-                    ghost={showStackInfo}
-                    aria-pressed={showStackInfo}
-                    onClick={toggleStackInfo}
-                    icon={showStackInfo ? <MdOutlineLabel /> : <MdOutlineLabelOff />}
-                  >
-                    Descrição
-                  </Button>
-                </Tooltip>
+                  Descrição
+                </Button>
               </PanelHeader>
               <MemoryStack
                 state={mvsState}
@@ -916,6 +950,12 @@ export const MachineStateViewer = () => {
               />
             </Panel>
           </MainArea>
+
+          {tip && MVS_INSTRUCTIONS[tip.opcode] && (
+            <FloatingTip role="tooltip" style={{ left: tip.left, top: tip.top, width: TIP_WIDTH }}>
+              <InstructionHelp info={MVS_INSTRUCTIONS[tip.opcode]} />
+            </FloatingTip>
+          )}
 
           <TerminalArea>
             <PanelHeader>

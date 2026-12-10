@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { memo, useRef, useState } from "react";
 import { Terminal } from "./tools/Terminal";
 import { useAppData } from "@/contexts/AppContext";
 import { ViewsTab } from "@/components/ViewsTab";
@@ -28,7 +28,9 @@ const SplitLayout = styled.div`
   flex: 0 0 ${({ $height }) => $height}px;
   height: ${({ $height }) => $height}px;
   min-height: 0;
-  grid-template-columns: minmax(0, ${({ $split }) => $split}fr) 12px minmax(0, ${({ $split }) => 100 - $split}fr);
+  /* As larguras vêm de variáveis CSS: durante o arraste do divisor elas são alteradas
+     direto no DOM, sem renderizar o React a cada movimento do ponteiro */
+  grid-template-columns: minmax(0, var(--split-left, 50fr)) 12px minmax(0, var(--split-right, 50fr));
 
   @media (max-width: 768px) {
     flex: none;
@@ -114,10 +116,48 @@ const SplitHandle = styled.div`
   }
 `;
 
+/*
+ * Conteúdo dos dois painéis. Ficam em componentes memorizados para que arrastar o
+ * divisor (que muda só a largura das colunas) não redesenhe o editor, as tabelas e
+ * os tooltips a cada movimento do mouse. Sem isso, os muitos Tooltips do antd na
+ * MVS passo a passo entravam em laço de atualizações e a página ficava em branco.
+ */
+const SourcePane = memo(({ tab }) => (
+  <>
+    {(tab === "terminal" || tab === "lexicalSymbols" || tab === "syntaxTree" || tab === "derivationTree" || tab === "symbols") && <CodeEditor />}
+    {tab === "mvs" && <MVSViewer />}
+  </>
+));
+SourcePane.displayName = "SourcePane";
+
+const ToolsPane = memo(({ tab }) => (
+  <>
+    <ViewsTab />
+    <ContentWrapper>
+      {(tab === "syntaxTree" || tab === "derivationTree") && <SyntaxTree />}
+      {tab === "lexicalSymbols" && <LexicalSymbols />}
+      {tab === "terminal" && <Terminal />}
+      {tab === "mvs" && <MachineStateViewer />}
+      {tab === "symbols" && <SymbolTable />}
+    </ContentWrapper>
+  </>
+));
+ToolsPane.displayName = "ToolsPane";
+
 export const Workspace = () => {
   const { tab } = useAppData();
   const [split, setSplit] = useState(50);
   const layoutRef = useRef(null);
+  // Arraste do divisor: posição provisória aplicada no CSS (uma vez por quadro);
+  // o estado do React só é atualizado quando o arraste termina
+  const dragRef = useRef({ value: null, frame: null });
+
+  const applySplitStyle = (value) => {
+    const layout = layoutRef.current;
+    if (!layout) return;
+    layout.style.setProperty("--split-left", `${value}fr`);
+    layout.style.setProperty("--split-right", `${100 - value}fr`);
+  };
 
   const resizeSplit = (event) => {
     const bounds = layoutRef.current?.getBoundingClientRect();
@@ -133,12 +173,30 @@ export const Workspace = () => {
     const handleOffset = vertical ? event.currentTarget.getBoundingClientRect().height / 2 : event.currentTarget.getBoundingClientRect().width / 2;
     const nextSplit = ((position - origin - handleOffset) / usableExtent) * 100;
     if (!Number.isFinite(nextSplit)) return;
-    setSplit(Math.max(25, Math.min(75, nextSplit)));
+
+    const drag = dragRef.current;
+    drag.value = Math.max(25, Math.min(75, nextSplit));
+    if (drag.frame == null) {
+      drag.frame = requestAnimationFrame(() => {
+        drag.frame = null;
+        if (drag.value != null) applySplitStyle(drag.value);
+      });
+    }
   };
 
   const handlePointerDown = (event) => {
     event.currentTarget.setPointerCapture(event.pointerId);
     resizeSplit(event);
+  };
+
+  const finishResize = () => {
+    const drag = dragRef.current;
+    if (drag.frame != null) cancelAnimationFrame(drag.frame);
+    drag.frame = null;
+    if (drag.value == null) return;
+    applySplitStyle(drag.value);
+    setSplit(drag.value);
+    drag.value = null;
   };
 
   const handleKeyDown = (event) => {
@@ -153,10 +211,14 @@ export const Workspace = () => {
   return (
     <WorkspaceRoot>
       {/* A MVS passo a passo mostra mais painéis (registradores, instrução, pilha e terminal) */}
-      <SplitLayout ref={layoutRef} $split={split} $height={tab === "mvs" ? 800 : 680} $autoHeight={tab === "mvs"}>
+      <SplitLayout
+        ref={layoutRef}
+        style={{ "--split-left": `${split}fr`, "--split-right": `${100 - split}fr` }}
+        $height={tab === "mvs" ? 800 : 680}
+        $autoHeight={tab === "mvs"}
+      >
         <StyledCard>
-          {(tab === "terminal" || tab === "lexicalSymbols" || tab === "syntaxTree" || tab === "derivationTree" || tab === "symbols") && <CodeEditor />}
-          {tab === "mvs" && <MVSViewer />}
+          <SourcePane tab={tab} />
         </StyledCard>
 
         <SplitHandle
@@ -171,18 +233,13 @@ export const Workspace = () => {
           onPointerMove={(event) => {
             if (event.currentTarget.hasPointerCapture(event.pointerId)) resizeSplit(event);
           }}
+          onPointerUp={finishResize}
+          onLostPointerCapture={finishResize}
           onKeyDown={handleKeyDown}
         />
 
         <StyledCard>
-          <ViewsTab />
-          <ContentWrapper>
-            {(tab === "syntaxTree" || tab === "derivationTree") && <SyntaxTree />}
-            {tab === "lexicalSymbols" && <LexicalSymbols />}
-            {tab === "terminal" && <Terminal />}
-            {tab === "mvs" && <MachineStateViewer />}
-            {tab === "symbols" && <SymbolTable />}
-          </ContentWrapper>
+          <ToolsPane tab={tab} />
         </StyledCard>
       </SplitLayout>
     </WorkspaceRoot>
